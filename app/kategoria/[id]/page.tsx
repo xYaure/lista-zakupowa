@@ -1,0 +1,86 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import ItemRow from "../../components/ItemRow";
+
+async function CategoryItems({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+
+  let title = "Bez kategorii";
+  let where: { categoryId: number | null } = { categoryId: null };
+
+  if (id !== "brak") {
+    const categoryId = Number(id);
+    if (!Number.isInteger(categoryId)) notFound();
+
+    const category = await prisma.category.findUnique({
+      where: { id: categoryId },
+    });
+    if (!category) notFound();
+
+    title = category.name;
+    where = { categoryId };
+  }
+
+  const items = await prisma.item.findMany({
+    where,
+    orderBy: [{ done: "asc" }, { createdAt: "desc" }],
+  });
+  const left = items.filter((i) => !i.done).length;
+
+  return (
+    <>
+      <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+      <p className="mb-5 mt-1 text-muted">
+        {items.length === 0
+          ? "Nic tu jeszcze nie ma."
+          : `Do kupienia: ${left} z ${items.length}`}
+      </p>
+
+      {items.length === 0 ? (
+        <Link href="/dodaj-item" className="btn btn-primary">
+          Dodaj produkty
+        </Link>
+      ) : (
+        <ul className="space-y-2">
+          {items.map((item) => (
+            <ItemRow key={item.id} item={item} />
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+export default function CategoryPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <div>
+      <Link
+        href="/"
+        className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-muted transition hover:text-ink"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="size-4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M15 5l-7 7 7 7" />
+        </svg>
+        Kategorie
+      </Link>
+      <Suspense fallback={<p className="text-muted">Ładowanie…</p>}>
+        <CategoryItems params={params} />
+      </Suspense>
+    </div>
+  );
+}

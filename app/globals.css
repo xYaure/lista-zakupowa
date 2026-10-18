@@ -1,26 +1,31 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-paper: #f3f6ef;
+  --color-ink: #18261e;
+  --color-leaf: #2f6b3f;
+  --color-leaf-dark: #255633;
+  --color-muted: #66756b;
+  --color-line: #d9e1d3;
+  --color-sticker: #ffd84d;
+  --font-sans: var(--font-bricolage), system-ui, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  @apply bg-paper font-sans text-ink;
+}
+
+@layer components {
+  .field {
+    @apply w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-base outline-none transition focus:border-leaf focus:ring-2 focus:ring-leaf/25;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf;
+  }
+  .btn-primary {
+    @apply bg-leaf text-white hover:bg-leaf-dark;
+  }
+  .btn-ghost {
+    @apply border border-line bg-white hover:border-leaf;
+  }
 }
