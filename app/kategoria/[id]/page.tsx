@@ -33,6 +33,10 @@ async function CategoryItems({ params }: { params: Promise<{ id: string }> }) {
   });
   const left = items.filter((i) => !i.done).length;
 
+  const addHref = category
+    ? `/dodaj-item?kategoria=${category.id}`
+    : "/dodaj-item";
+
   return (
     <>
       <div className="mb-5 flex items-start justify-between gap-3">
@@ -45,19 +49,20 @@ async function CategoryItems({ params }: { params: Promise<{ id: string }> }) {
           </p>
         </div>
 
-        {category && (
-          <CategoryImageButton
-            action={setCategoryImage.bind(null, category.id)}
-            hasImage={!!category.imageData}
-          />
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          <Link href={addHref} className="btn btn-primary">
+            + Dodaj
+          </Link>
+          {category && (
+            <CategoryImageButton
+              action={setCategoryImage.bind(null, category.id)}
+              hasImage={!!category.imageData}
+            />
+          )}
+        </div>
       </div>
 
-      {items.length === 0 ? (
-        <Link href="/dodaj-item" className="btn btn-primary">
-          Dodaj produkty
-        </Link>
-      ) : (
+      {items.length > 0 && (
         <ul className="space-y-2">
           {items.map((item) => (
             <ItemRow key={item.id} item={item} />

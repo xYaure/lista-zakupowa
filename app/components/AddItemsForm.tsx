@@ -7,8 +7,10 @@ type Category = { id: number; name: string };
 
 export default function AddItemsForm({
   categories,
+  defaultCategoryId,
 }: {
   categories: Category[];
+  defaultCategoryId?: number;
 }) {
   const [rows, setRows] = useState<number[]>([0]);
   const [nextId, setNextId] = useState(1);
@@ -31,7 +33,7 @@ export default function AddItemsForm({
         >
           <input
             name="name"
-            placeholder="Co trzeba kupić?"
+            placeholder="Co trzeba kupić? Np. mleko"
             className="field"
             autoComplete="off"
           />
@@ -50,6 +52,7 @@ export default function AddItemsForm({
             </select>
             <select
               name="categoryId"
+              defaultValue={defaultCategoryId ? String(defaultCategoryId) : ""}
               aria-label="Kategoria"
               className="field min-w-0 flex-1"
             >

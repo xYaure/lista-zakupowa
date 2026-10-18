@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import Link from "next/link";
+import AddProductLink, { plusIcon } from "./AddProductLink";
 
 export default function Nav() {
   return (
@@ -12,20 +14,16 @@ export default function Nav() {
         </span>
         Zakupy
       </Link>
-      <Link href="/dodaj-item" className="btn btn-primary">
-        <svg
-          viewBox="0 0 24 24"
-          className="size-4"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          aria-hidden
-        >
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-        Dodaj produkty
-      </Link>
+      <Suspense
+        fallback={
+          <Link href="/dodaj-item" className="btn btn-primary">
+            {plusIcon}
+            Dodaj produkty
+          </Link>
+        }
+      >
+        <AddProductLink />
+      </Suspense>
     </header>
   );
 }
