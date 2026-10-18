@@ -3,24 +3,28 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import ItemRow from "../../components/ItemRow";
+import CategoryImageButton from "../../components/CategoryImageButton";
+import { setCategoryImage } from "../../actions";
 
 async function CategoryItems({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
   let title = "Bez kategorii";
   let where: { categoryId: number | null } = { categoryId: null };
+  let category: { id: number; imageData: string | null } | null = null;
 
   if (id !== "brak") {
     const categoryId = Number(id);
     if (!Number.isInteger(categoryId)) notFound();
 
-    const category = await prisma.category.findUnique({
+    const found = await prisma.category.findUnique({
       where: { id: categoryId },
     });
-    if (!category) notFound();
+    if (!found) notFound();
 
-    title = category.name;
+    title = found.name;
     where = { categoryId };
+    category = found;
   }
 
   const items = await prisma.item.findMany({
@@ -31,12 +35,23 @@ async function CategoryItems({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <>
-      <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
-      <p className="mb-5 mt-1 text-muted">
-        {items.length === 0
-          ? "Nic tu jeszcze nie ma."
-          : `Do kupienia: ${left} z ${items.length}`}
-      </p>
+      <div className="mb-5 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+          <p className="mt-1 text-muted">
+            {items.length === 0
+              ? "Nic tu jeszcze nie ma."
+              : `Do kupienia: ${left} z ${items.length}`}
+          </p>
+        </div>
+
+        {category && (
+          <CategoryImageButton
+            action={setCategoryImage.bind(null, category.id)}
+            hasImage={!!category.imageData}
+          />
+        )}
+      </div>
 
       {items.length === 0 ? (
         <Link href="/dodaj-item" className="btn btn-primary">

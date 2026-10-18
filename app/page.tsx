@@ -20,6 +20,7 @@ async function Tiles() {
           name={c.name}
           count={c._count.items}
           tone={c.id}
+          imageData={c.imageData}
         />
       ))}
       <CategoryTile
