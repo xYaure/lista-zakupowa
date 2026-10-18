@@ -5,7 +5,7 @@ import CategoryTile from "./components/CategoryTitle";
 async function Tiles() {
   const [categories, uncategorized] = await Promise.all([
     prisma.category.findMany({
-      orderBy: { name: "asc" },
+      orderBy: [{ items: { _count: "desc" } }, { name: "asc" }],
       include: { _count: { select: { items: true } } },
     }),
     prisma.item.count({ where: { categoryId: null } }),
