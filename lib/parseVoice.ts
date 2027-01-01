@@ -2,6 +2,8 @@
 // "mleko, dwa chleby i kilogram jabłek" ->
 //   mleko ×1, chleby ×2, "1 kg jabłek" ×1
 
+import { belongsTo, isAdjective, isProduct } from "./guessCategory";
+
 export type VoiceItem = { name: string; quantity: number };
 
 const NUMBERS: Record<string, number> = {
@@ -143,6 +145,14 @@ const JOINERS = new Set([
   "typu",
   "smak",
 ]);
+
+const known = (word: string) => PRODUCTS.has(word) || isProduct(word);
+
+// Po nich zawsze zaczyna się coś nowego, nawet po "pizza" czy "ser".
+const STARTERS = new Set(["mleko", "chleb", "bułki", "masło", "jajka", "woda"]);
+
+const LOOKS_LIKE_ADJECTIVE =
+  /(ż|n|ł|t|w|sk|ck|k|d|st|rn|z|ch|sz|ż|bi|pi|gi)(y|a|e|ie)$/;
 
 const DIGITS = /^\d+(?:[.,]\d+)?$/;
 
@@ -289,9 +299,18 @@ function parsePhrase(phrase: string): VoiceItem[] {
     const previous = d.words.at(-1)?.toLowerCase();
     if (
       previous &&
-      (PRODUCTS.has(word) || CONTAINERS.test(word)) &&
       !JOINERS.has(previous) &&
-      !CONTAINERS.test(previous)
+      !CONTAINERS.test(previous) &&
+      (CONTAINERS.test(word) ||
+        (known(word) &&
+          !(
+            belongsTo(previous, word) &&
+            !STARTERS.has(word) &&
+            !JOINERS.has(d.words.at(-2)?.toLowerCase() ?? "")
+          ) &&
+          // "czerwona papryka" to jeden produkt
+          (d.words.some((w) => known(w.toLowerCase())) ||
+            !LOOKS_LIKE_ADJECTIVE.test(previous))))
     )
       flush();
 
@@ -299,6 +318,51 @@ function parsePhrase(phrase: string): VoiceItem[] {
   }
   flush();
   return items;
+}
+
+const DESCRIPTION =
+  /^(żółt|biał|czerwon|zielon|czarn|duż|mał|śwież|gazowan|niegazowan|naturaln|słodk|ostr|kwaśn|pełnoziarnist|razow|tost|toaletow)\S*$/;
+
+function continues(phrase: string) {
+  const words = phrase.toLowerCase().split(/\s+/);
+  return (
+    JOINERS.has(words[0]) ||
+    (words.length === 1 &&
+      (isAdjective(words[0]) || DESCRIPTION.test(words[0])))
+  );
+}
+
+/**
+ * Zapamiętuje pauzy w mówieniu. Telefon oddaje tekst, który ciągle rośnie,
+ * więc nowe słowa po przerwie oznaczają kolejny produkt.
+ */
+export function createPauseSplitter(pauseMs = 1000) {
+  let last: string[] = [];
+  let changedAt = 0;
+  let breaks: { at: number; word: string }[] = [];
+
+  return (transcript: string, now: number): string[] => {
+    const words = transcript.split(/\s+/).filter(Boolean);
+    const clean = (w: string | undefined) =>
+      (w ?? "").toLowerCase().replace(/[.,;!?]+$/, "");
+
+    if (words.length > last.length) {
+      if (last.length > 0 && now - changedAt >= pauseMs)
+        breaks.push({ at: last.length, word: clean(last.at(-1)) });
+      changedAt = now;
+    } else if (words.join(" ") !== last.join(" ")) changedAt = now;
+    last = words;
+
+    // telefon czasem poprawia wcześniejsze słowa; wtedy pauza przepada
+    breaks = breaks.filter(
+      (b) => b.at < words.length && clean(words[b.at - 1]) === b.word,
+    );
+    const cuts = [0, ...breaks.map((b) => b.at), words.length];
+    return cuts
+      .slice(1)
+      .map((end, i) => words.slice(cuts[i], end).join(" "))
+      .filter(Boolean);
+  };
 }
 
 const isOnlyAmount = (phrase: string) =>
@@ -318,6 +382,11 @@ export function parseVoice(phrases: string[]): VoiceItem[] {
   for (let i = parts.length - 2; i >= 0; i--)
     if (isOnlyAmount(parts[i]))
       parts.splice(i, 2, `${parts[i]} ${parts[i + 1]}`);
+
+  // "ser" (pauza) "żółty" albo "ser" (pauza) "do pizzy" też
+  for (let i = parts.length - 1; i > 0; i--)
+    if (continues(parts[i]))
+      parts.splice(i - 1, 2, `${parts[i - 1]} ${parts[i]}`);
 
   const items = parts.flatMap(parsePhrase);
 

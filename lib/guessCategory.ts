@@ -177,6 +177,18 @@ const wordsOf = (s: string) => plain(s).match(/[a-z]+/g) ?? [];
 const fits = (word: string, stem: string) =>
   stem.endsWith("$") ? word === stem.slice(0, -1) : word.startsWith(stem);
 
+function groupOfWord(word: string): Group | undefined {
+  let best: Group | undefined;
+  let length = 0;
+  for (const group of GROUPS)
+    for (const stem of group.products)
+      if (stem.length > length && fits(word, stem)) {
+        best = group;
+        length = stem.length;
+      }
+  return best;
+}
+
 function groupOf(name: string): Group | undefined {
   const text = plain(name);
   const phrase = PHRASES.find(([pattern]) => pattern.test(text));
@@ -186,16 +198,34 @@ function groupOf(name: string): Group | undefined {
 
   // liczy się pierwsze znane słowo: "sok jabłkowy" to sok
   for (const word of words) {
-    let best: Group | undefined;
-    let length = 0;
-    for (const group of GROUPS)
-      for (const stem of group.products)
-        if (stem.length > length && fits(word, stem)) {
-          best = group;
-          length = stem.length;
-        }
-    if (best) return best;
+    const group = groupOfWord(word);
+    if (group) return group;
   }
+}
+
+// Przymiotniki opisują poprzednie słowo: "masło orzechowe", "sok jabłkowy".
+const ADJECTIVE =
+  /(ow(y|a|e|ego|ej)|sk(i|a|ie)|[ij]an(y|a|e)|(kiszon|mielon|wedzon|mrozon|rybn|miesn|mleczn)\w*)$/;
+
+export const isAdjective = (word: string) => ADJECTIVE.test(plain(word));
+
+// "ser gouda", "pierś kurczaka": drugie słowo doprecyzowuje pierwsze.
+const HEADS =
+  /^(ser|sera|sery|serek|piers|piersi|filet|filety|udk\w*|udziec|skrzydel\w*|mies\w*|watrobk\w*|stek|steki|kielbas\w*)$/;
+const FLAVOURED = /^(pizz|zup|kanapk|salatk|sos$|sosy$)/;
+
+/** Czy to słowo samo w sobie nazywa produkt? */
+export const isProduct = (word: string) => {
+  const w = plain(word);
+  return !ADJECTIVE.test(w) && groupOfWord(w) !== undefined;
+};
+
+/** Czy `word` należy jeszcze do produktu, który kończy się na `previous`? */
+export function belongsTo(previous: string, word: string): boolean {
+  const p = plain(previous);
+  const w = plain(word);
+  if (FLAVOURED.test(p)) return true;
+  return HEADS.test(p) && groupOfWord(p) === groupOfWord(w);
 }
 
 export function guessCategory(

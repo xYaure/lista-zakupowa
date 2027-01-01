@@ -2,7 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { addVoiceItems, deleteItems, setItemCategory } from "../actions";
-import { parseVoice, type VoiceItem } from "@/lib/parseVoice";
+import {
+  createPauseSplitter,
+  parseVoice,
+  type VoiceItem,
+} from "@/lib/parseVoice";
 
 // Przeglądarkowe rozpoznawanie mowy nie ma jeszcze typów w TypeScripcie.
 type Recognition = {
@@ -22,7 +26,7 @@ type RecognitionClass = new () => Recognition;
 
 type Result = Awaited<ReturnType<typeof addVoiceItems>>;
 
-const SILENCE_MS = 2500; // tyle ciszy kończy dyktowanie
+const SILENCE_MS = 3000; // tyle ciszy kończy dyktowanie
 const START_MS = 8000; // tyle czekamy na pierwsze słowo
 
 const ERRORS: Record<string, string> = {
@@ -108,6 +112,7 @@ export default function VoiceAdd({ categoryId }: { categoryId?: number }) {
     r.interimResults = true;
 
     let phrases: string[] = [];
+    const splitters: ReturnType<typeof createPauseSplitter>[] = [];
     let failed = false;
     const stopAfter = (ms: number) => {
       clearTimeout(timer.current);
@@ -115,10 +120,15 @@ export default function VoiceAdd({ categoryId }: { categoryId?: number }) {
     };
 
     r.onresult = (e) => {
-      phrases = withoutRepeats(
+      const now = Date.now();
+      const heardNow = withoutRepeats(
         Array.from(e.results, (result) => result[0].transcript.trim()).filter(
           Boolean,
         ),
+      );
+      // sekunda przerwy = kolejny produkt
+      phrases = heardNow.flatMap((text, i) =>
+        (splitters[i] ??= createPauseSplitter())(text, now),
       );
       setHeard(phrases.join(", "));
       stopAfter(SILENCE_MS);
@@ -233,7 +243,7 @@ export default function VoiceAdd({ categoryId }: { categoryId?: number }) {
           </p>
           <p className="text-sm text-muted">
             {listening
-              ? heard || "Mów. Po chwili ciszy dodam produkty sam."
+              ? heard || "Mów z krótką przerwą między produktami."
               : message || "Np. „mleko, dwa chleby i kilogram jabłek”"}
           </p>
         </div>
