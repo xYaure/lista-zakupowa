@@ -1,9 +1,19 @@
 "use client";
 
 import { useState } from "react";
+import { useFormStatus } from "react-dom";
 import { addItems } from "../actions";
 
 type Category = { id: number; name: string };
+
+function SaveButton() {
+  const { pending } = useFormStatus();
+  return (
+    <button disabled={pending} className="btn btn-primary disabled:opacity-50">
+      {pending ? "Zapisuję…" : "Zapisz produkty"}
+    </button>
+  );
+}
 
 export default function AddItemsForm({
   categories,
@@ -89,7 +99,7 @@ export default function AddItemsForm({
         <button type="button" onClick={addRow} className="btn btn-ghost">
           Dodaj kolejny wiersz
         </button>
-        <button className="btn btn-primary">Zapisz produkty</button>
+        <SaveButton />
       </div>
     </form>
   );

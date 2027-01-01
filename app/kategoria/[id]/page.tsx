@@ -2,77 +2,56 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import ItemRow from "../../components/ItemRow";
+import CategoryView from "../../components/CategoryView";
 import CategoryImageButton from "../../components/CategoryImageButton";
-import VoiceAdd from "../../components/VoiceAdd";
 import { setCategoryImage } from "../../actions";
+
+async function readCategory(categoryId: number | null) {
+  const readAt = Date.now();
+  const [items, category, withImage] = await Promise.all([
+    prisma.item.findMany({
+      where: { categoryId },
+      orderBy: [{ done: "asc" }, { id: "desc" }],
+      select: { id: true, name: true, quantity: true, done: true },
+    }),
+    categoryId === null
+      ? null
+      : prisma.category.findUnique({
+          where: { id: categoryId },
+          select: { id: true, name: true },
+        }),
+    categoryId === null
+      ? 0
+      : prisma.category.count({
+          where: { id: categoryId, imageData: { not: null } },
+        }),
+  ]);
+  return { readAt, items, category, hasImage: withImage > 0 };
+}
 
 async function CategoryItems({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const categoryId = id === "brak" ? null : Number(id);
+  if (categoryId !== null && !Number.isInteger(categoryId)) notFound();
 
-  let title = "Bez kategorii";
-  let where: { categoryId: number | null } = { categoryId: null };
-  let category: { id: number; imageData: string | null } | null = null;
-
-  if (id !== "brak") {
-    const categoryId = Number(id);
-    if (!Number.isInteger(categoryId)) notFound();
-
-    const found = await prisma.category.findUnique({
-      where: { id: categoryId },
-    });
-    if (!found) notFound();
-
-    title = found.name;
-    where = { categoryId };
-    category = found;
-  }
-
-  const items = await prisma.item.findMany({
-    where,
-    orderBy: [{ done: "asc" }, { createdAt: "desc" }],
-  });
-  const left = items.filter((i) => !i.done).length;
-
-  const addHref = category
-    ? `/dodaj-item?kategoria=${category.id}`
-    : "/dodaj-item";
+  const { readAt, items, category, hasImage } = await readCategory(categoryId);
+  if (categoryId !== null && !category) notFound();
 
   return (
-    <>
-      <div className="mb-5 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
-          <p className="mt-1 text-muted">
-            {items.length === 0
-              ? "Nic tu jeszcze nie ma."
-              : `Do kupienia: ${left} z ${items.length}`}
-          </p>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <Link href={addHref} className="btn btn-primary">
-            + Dodaj
-          </Link>
-          {category && (
-            <CategoryImageButton
-              action={setCategoryImage.bind(null, category.id)}
-              hasImage={!!category.imageData}
-            />
-          )}
-        </div>
-      </div>
-
-      <VoiceAdd key={category?.id ?? "brak"} categoryId={category?.id} />
-
-      {items.length > 0 && (
-        <ul className="space-y-2">
-          {items.map((item) => (
-            <ItemRow key={item.id} item={item} />
-          ))}
-        </ul>
+    <CategoryView
+      key={category?.id ?? "brak"}
+      title={category?.name ?? "Bez kategorii"}
+      categoryId={category?.id}
+      items={items}
+      readAt={readAt}
+    >
+      {category && (
+        <CategoryImageButton
+          action={setCategoryImage.bind(null, category.id)}
+          hasImage={hasImage}
+        />
       )}
-    </>
+    </CategoryView>
   );
 }
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { addVoiceItems, deleteItems } from "../actions";
-import { parseVoice } from "@/lib/parseVoice";
+import { parseVoice, type VoiceItem } from "@/lib/parseVoice";
 
 // Przeglądarkowe rozpoznawanie mowy nie ma jeszcze typów w TypeScripcie.
 type Recognition = {
@@ -39,8 +39,7 @@ const ERRORS: Record<string, string> = {
 function withoutRepeats(phrases: string[]) {
   if (!/android/i.test(navigator.userAgent)) return phrases;
   return phrases.filter(
-    (p, i) =>
-      !phrases[i + 1]?.toLowerCase().startsWith(p.toLowerCase()),
+    (p, i) => !phrases[i + 1]?.toLowerCase().startsWith(p.toLowerCase()),
   );
 }
 
@@ -49,6 +48,7 @@ export default function VoiceAdd({ categoryId }: { categoryId?: number }) {
   const [heard, setHeard] = useState("");
   const [message, setMessage] = useState("");
   const [added, setAdded] = useState<Added>([]);
+  const [unsaved, setUnsaved] = useState<VoiceItem[]>([]);
   const recognition = useRef<Recognition | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -67,20 +67,15 @@ export default function VoiceAdd({ categoryId }: { categoryId?: number }) {
     [],
   );
 
-  async function save(phrases: string[]) {
-    const items = parseVoice(phrases);
-    if (items.length === 0) {
-      setMessage("Nic nie usłyszałem. Spróbuj jeszcze raz.");
-      setStatus("idle");
-      return;
-    }
+  async function save(items: VoiceItem[]) {
+    setUnsaved([]);
+    setMessage("");
     setStatus("saving");
     try {
       setAdded(await addVoiceItems(items, categoryId));
     } catch {
-      setMessage(
-        `Nie udało się zapisać: ${items.map((i) => i.name).join(", ")}. Spróbuj jeszcze raz.`,
-      );
+      setUnsaved(items);
+      setMessage(`Nie zapisano: ${items.map((i) => i.name).join(", ")}.`);
     } finally {
       setStatus("idle");
     }
@@ -90,6 +85,7 @@ export default function VoiceAdd({ categoryId }: { categoryId?: number }) {
     setMessage("");
     setHeard("");
     setAdded([]);
+    setUnsaved([]);
 
     const w = window as unknown as {
       SpeechRecognition?: RecognitionClass;
@@ -127,17 +123,18 @@ export default function VoiceAdd({ categoryId }: { categoryId?: number }) {
     r.onerror = (e) => {
       if (e.error === "no-speech" || e.error === "aborted") return;
       failed = true;
-      setMessage(ERRORS[e.error] ?? "Mikrofon nie zadziałał. Spróbuj jeszcze raz.");
+      setMessage(
+        ERRORS[e.error] ?? "Mikrofon nie zadziałał. Spróbuj jeszcze raz.",
+      );
     };
     r.onend = () => {
       clearTimeout(timer.current);
       recognition.current = null;
       setHeard("");
-      if (failed && phrases.length === 0) setStatus("idle");
-      else {
-        setMessage("");
-        void save(phrases);
-      }
+      const items = parseVoice(phrases);
+      if (items.length > 0) return void save(items);
+      if (!failed) setMessage("Nic nie usłyszałem. Spróbuj jeszcze raz.");
+      setStatus("idle");
     };
 
     try {
@@ -195,7 +192,14 @@ export default function VoiceAdd({ categoryId }: { categoryId?: number }) {
             aria-hidden
           >
             {listening ? (
-              <rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" />
+              <rect
+                x="7"
+                y="7"
+                width="10"
+                height="10"
+                rx="1.5"
+                fill="currentColor"
+              />
             ) : (
               <>
                 <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -220,9 +224,22 @@ export default function VoiceAdd({ categoryId }: { categoryId?: number }) {
         </div>
       </div>
 
+      {unsaved.length > 0 && (
+        <button
+          type="button"
+          onClick={() => save(unsaved)}
+          className="btn btn-primary mt-3 w-full"
+        >
+          Zapisz ponownie
+        </button>
+      )}
+
       {added.length > 0 && (
         <div className="mt-3 flex items-start justify-between gap-3 border-t border-line pt-3">
-          <ul className="min-w-0 space-y-1 text-sm" aria-label="Dodane produkty">
+          <ul
+            className="min-w-0 space-y-1 text-sm"
+            aria-label="Dodane produkty"
+          >
             {added.map((i) => (
               <li key={i.id}>
                 <span className="font-medium">{i.name}</span> ×{i.quantity}

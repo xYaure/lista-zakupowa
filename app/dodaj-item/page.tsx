@@ -11,6 +11,7 @@ async function Forms({
   const { kategoria } = await searchParams;
   const categories = await prisma.category.findMany({
     orderBy: { name: "asc" },
+    select: { id: true, name: true }, // bez zdjęć, formularz ich nie używa
   });
 
   const requested = Number(kategoria);

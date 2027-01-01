@@ -55,13 +55,8 @@ export async function setCategoryImage(id: number, formData: FormData) {
   revalidatePath("/", "layout");
 }
 
-export async function toggleItem(id: number, done: boolean) {
-  await prisma.item.update({ where: { id }, data: { done } });
-  revalidatePath("/", "layout");
-}
-
-export async function deleteItem(id: number) {
-  await prisma.item.delete({ where: { id } });
+export async function deleteAllBought() {
+  await prisma.item.deleteMany({ where: { done: true } });
   revalidatePath("/", "layout");
 }
 
@@ -72,7 +67,9 @@ export async function addVoiceItems(
   const items = (Array.isArray(input) ? input : [])
     .slice(0, 50)
     .map((i) => ({
-      name: String(i?.name ?? "").trim().slice(0, 120),
+      name: String(i?.name ?? "")
+        .trim()
+        .slice(0, 120),
       quantity:
         Number.isInteger(i?.quantity) && i.quantity > 0 && i.quantity <= 999
           ? i.quantity

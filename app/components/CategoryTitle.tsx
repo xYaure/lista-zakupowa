@@ -16,13 +16,13 @@ export default function CategoryTile({
   name,
   count,
   tone,
-  imageData,
+  imageUrl,
 }: {
   href: string;
   name: string;
   count: number;
   tone?: number;
-  imageData?: string | null;
+  imageUrl?: string;
 }) {
   const bg = tone === undefined ? undefined : tones[tone % tones.length];
 
@@ -31,15 +31,15 @@ export default function CategoryTile({
       href={href}
       style={{
         backgroundColor: bg,
-        backgroundImage: imageData ? `url("${imageData}")` : undefined,
+        backgroundImage: imageUrl ? `url("${imageUrl}")` : undefined,
         backgroundSize: "cover",
         backgroundPosition: "center",
       }}
       className={`relative flex aspect-square flex-col justify-between overflow-hidden rounded-3xl p-4 transition active:scale-[0.97] ${
         bg ? "" : "border-2 border-dashed border-line"
-      } ${imageData ? "text-white" : ""}`}
+      } ${imageUrl ? "text-white" : ""}`}
     >
-      {imageData && (
+      {imageUrl && (
         <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-black/30" />
       )}
       <span className="relative text-5xl font-extrabold leading-none tracking-tight drop-shadow-sm">
