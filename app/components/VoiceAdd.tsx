@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { addVoiceItems, deleteItems } from "../actions";
+import { addVoiceItems, deleteItems, setItemCategory } from "../actions";
 import { parseVoice, type VoiceItem } from "@/lib/parseVoice";
 
 // Przeglądarkowe rozpoznawanie mowy nie ma jeszcze typów w TypeScripcie.
@@ -20,7 +20,7 @@ type Recognition = {
 };
 type RecognitionClass = new () => Recognition;
 
-type Added = Awaited<ReturnType<typeof addVoiceItems>>;
+type Result = Awaited<ReturnType<typeof addVoiceItems>>;
 
 const SILENCE_MS = 2500; // tyle ciszy kończy dyktowanie
 const START_MS = 8000; // tyle czekamy na pierwsze słowo
@@ -47,7 +47,8 @@ export default function VoiceAdd({ categoryId }: { categoryId?: number }) {
   const [status, setStatus] = useState<"idle" | "listening" | "saving">("idle");
   const [heard, setHeard] = useState("");
   const [message, setMessage] = useState("");
-  const [added, setAdded] = useState<Added>([]);
+  const [added, setAdded] = useState<Result["items"]>([]);
+  const [categories, setCategories] = useState<Result["categories"]>([]);
   const [unsaved, setUnsaved] = useState<VoiceItem[]>([]);
   const recognition = useRef<Recognition | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -72,7 +73,9 @@ export default function VoiceAdd({ categoryId }: { categoryId?: number }) {
     setMessage("");
     setStatus("saving");
     try {
-      setAdded(await addVoiceItems(items, categoryId));
+      const result = await addVoiceItems(items, categoryId);
+      setCategories(result.categories);
+      setAdded(result.items);
     } catch {
       setUnsaved(items);
       setMessage(`Nie zapisano: ${items.map((i) => i.name).join(", ")}.`);
@@ -146,6 +149,18 @@ export default function VoiceAdd({ categoryId }: { categoryId?: number }) {
     recognition.current = r;
     setStatus("listening");
     stopAfter(START_MS);
+  }
+
+  async function move(id: number, to: number | null) {
+    const before = added;
+    setMessage("");
+    setAdded((a) => a.map((i) => (i.id === id ? { ...i, categoryId: to } : i)));
+    try {
+      await setItemCategory(id, to);
+    } catch {
+      setAdded(before);
+      setMessage("Nie udało się zmienić kategorii. Spróbuj jeszcze raz.");
+    }
   }
 
   async function undo() {
@@ -235,18 +250,29 @@ export default function VoiceAdd({ categoryId }: { categoryId?: number }) {
       )}
 
       {added.length > 0 && (
-        <div className="mt-3 flex items-start justify-between gap-3 border-t border-line pt-3">
-          <ul
-            className="min-w-0 space-y-1 text-sm"
-            aria-label="Dodane produkty"
-          >
+        <div className="mt-3 border-t border-line pt-3">
+          <ul className="space-y-2" aria-label="Dodane produkty">
             {added.map((i) => (
-              <li key={i.id}>
-                <span className="font-medium">{i.name}</span> ×{i.quantity}
-                <span className="text-muted">
-                  {" "}
-                  · {i.category ?? "Bez kategorii"}
+              <li key={i.id} className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 break-words text-sm">
+                  <span className="font-medium">{i.name}</span> ×{i.quantity}
                 </span>
+                <select
+                  value={i.categoryId ?? ""}
+                  onChange={(e) =>
+                    move(i.id, e.target.value ? Number(e.target.value) : null)
+                  }
+                  disabled={status === "saving"}
+                  aria-label={`Kategoria: ${i.name}`}
+                  className="field w-40 shrink-0 py-1.5"
+                >
+                  <option value="">Bez kategorii</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
               </li>
             ))}
           </ul>
@@ -254,7 +280,7 @@ export default function VoiceAdd({ categoryId }: { categoryId?: number }) {
             type="button"
             onClick={undo}
             disabled={status === "saving"}
-            className="btn btn-ghost shrink-0 disabled:opacity-50"
+            className="btn btn-ghost mt-3 w-full disabled:opacity-50"
           >
             Cofnij
           </button>

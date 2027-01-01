@@ -5,25 +5,65 @@
 export type VoiceItem = { name: string; quantity: number };
 
 const NUMBERS: Record<string, number> = {
-  jeden: 1, jedna: 1, jedno: 1, jedną: 1,
-  dwa: 2, dwie: 2,
-  trzy: 3, cztery: 4, pięć: 5, sześć: 6, siedem: 7, osiem: 8,
-  dziewięć: 9, dziesięć: 10, jedenaście: 11, dwanaście: 12,
-  trzynaście: 13, czternaście: 14, piętnaście: 15, szesnaście: 16,
-  siedemnaście: 17, osiemnaście: 18, dziewiętnaście: 19,
-  dwadzieścia: 20, trzydzieści: 30, czterdzieści: 40, pięćdziesiąt: 50,
-  sto: 100, dwieście: 200, trzysta: 300, czterysta: 400, pięćset: 500,
-  pół: 0.5, półtora: 1.5, półtorej: 1.5,
+  jeden: 1,
+  jedna: 1,
+  jedno: 1,
+  jedną: 1,
+  dwa: 2,
+  dwie: 2,
+  trzy: 3,
+  cztery: 4,
+  pięć: 5,
+  sześć: 6,
+  siedem: 7,
+  osiem: 8,
+  dziewięć: 9,
+  dziesięć: 10,
+  jedenaście: 11,
+  dwanaście: 12,
+  trzynaście: 13,
+  czternaście: 14,
+  piętnaście: 15,
+  szesnaście: 16,
+  siedemnaście: 17,
+  osiemnaście: 18,
+  dziewiętnaście: 19,
+  dwadzieścia: 20,
+  trzydzieści: 30,
+  czterdzieści: 40,
+  pięćdziesiąt: 50,
+  sto: 100,
+  dwieście: 200,
+  trzysta: 300,
+  czterysta: 400,
+  pięćset: 500,
+  pół: 0.5,
+  półtora: 1.5,
+  półtorej: 1.5,
 };
 
 // Waga i objętość: zostają w nazwie, bo ilość w bazie to liczba sztuk.
 const MEASURES: Record<string, string> = {
-  kg: "kg", kilo: "kg", kilogram: "kg", kilogramy: "kg", kilogramów: "kg",
+  kg: "kg",
+  kilo: "kg",
+  kilogram: "kg",
+  kilogramy: "kg",
+  kilogramów: "kg",
   kilograma: "kg",
-  g: "g", gram: "g", gramy: "g", gramów: "g",
-  dag: "dag", deko: "dag", deka: "dag",
-  l: "l", litr: "l", litry: "l", litrów: "l", litra: "l",
-  ml: "ml", mililitrów: "ml",
+  g: "g",
+  gram: "g",
+  gramy: "g",
+  gramów: "g",
+  dag: "dag",
+  deko: "dag",
+  deka: "dag",
+  l: "l",
+  litr: "l",
+  litry: "l",
+  litrów: "l",
+  litra: "l",
+  ml: "ml",
+  mililitrów: "ml",
 };
 
 const PIECES = new Set(["sztuka", "sztuki", "sztuk", "sztukę", "szt"]);
@@ -33,13 +73,37 @@ const CONTAINERS =
   /^(opakowa(nie|nia|ń)|pacz(ka|ki|kę|ek)|butel(ka|ki|kę|ek)|pusz(ka|ki|kę|ek)|słoik(i|ów)?|karton(y|ów)?|zgrzew(ka|ki|kę|ek)|pęcz(ek|ki|ków)|głów(ka|ki|kę|ek)|kost(ka|ki|kę|ek)|wor(ek|ki|ków)|toreb(ka|ki|kę|ek)|tabliczk(a|i|ę)|tabliczek|rol(ka|ki|kę|ek))$/;
 
 const SEPARATORS = new Set([
-  "i", "oraz", "plus", "potem", "jeszcze", "też", "także", "również", "a",
+  "i",
+  "oraz",
+  "plus",
+  "potem",
+  "jeszcze",
+  "też",
+  "także",
+  "również",
+  "a",
 ]);
 
 const FILLERS = new Set([
-  "dodaj", "dopisz", "zapisz", "kup", "kupić", "kupię", "potrzebuję",
-  "potrzeba", "trzeba", "muszę", "musimy", "proszę", "poproszę", "chcę",
-  "eee", "yyy", "no", "to", "będzie",
+  "dodaj",
+  "dopisz",
+  "zapisz",
+  "kup",
+  "kupić",
+  "kupię",
+  "potrzebuję",
+  "potrzeba",
+  "trzeba",
+  "muszę",
+  "musimy",
+  "proszę",
+  "poproszę",
+  "chcę",
+  "eee",
+  "yyy",
+  "no",
+  "to",
+  "będzie",
 ]);
 
 // Częste produkty. Telefon często nie wstawia przecinków, więc po tych
@@ -66,7 +130,18 @@ const PRODUCTS = new Set(
 // Po tych słowach rzeczownik należy jeszcze do tego samego produktu
 // ("ser do pizzy", "chusteczki dla dzieci").
 const JOINERS = new Set([
-  "z", "ze", "do", "dla", "bez", "na", "w", "we", "o", "od", "typu", "smak",
+  "z",
+  "ze",
+  "do",
+  "dla",
+  "bez",
+  "na",
+  "w",
+  "we",
+  "o",
+  "od",
+  "typu",
+  "smak",
 ]);
 
 const DIGITS = /^\d+(?:[.,]\d+)?$/;
@@ -125,7 +200,12 @@ function parsePhrase(phrase: string): VoiceItem[] {
     const next = tokens[i + 1]?.toLowerCase();
 
     // "dwa i pół"
-    if (word === "i" && next === "pół" && d.amount !== null && !d.words.length) {
+    if (
+      word === "i" &&
+      next === "pół" &&
+      d.amount !== null &&
+      !d.words.length
+    ) {
       d.amount += 0.5;
       i++;
       continue;
@@ -144,6 +224,23 @@ function parsePhrase(phrase: string): VoiceItem[] {
       continue;
     }
 
+    // "cztery bułki kilogram kurczaka": miara zaczyna kolejny produkt,
+    // a na końcu frazy dotyczy poprzedniego ("mleko litr")
+    if (d.words.length && !d.measure && Object.hasOwn(MEASURES, word)) {
+      if (next === undefined && d.amount === null) {
+        d.amount = 1;
+        d.measure = MEASURES[word];
+        d.measureLast = true;
+        continue;
+      }
+      if (next !== undefined) {
+        flush();
+        d.amount = 1;
+        d.measure = MEASURES[word];
+        continue;
+      }
+    }
+
     const number = toNumber(word);
     if (number !== null) {
       if (d.words.length) {
@@ -158,7 +255,9 @@ function parsePhrase(phrase: string): VoiceItem[] {
         }
         // "mleko 2 litry" na końcu frazy
         if (
-          d.amount === null && next && Object.hasOwn(MEASURES, next) &&
+          d.amount === null &&
+          next &&
+          Object.hasOwn(MEASURES, next) &&
           i + 2 >= tokens.length
         ) {
           d.amount = number;

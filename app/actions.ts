@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { guessCategory } from "@/lib/guessCategory";
 
 function cleanImage(value: FormDataEntryValue | null) {
   const v = String(value ?? "");
@@ -76,9 +77,14 @@ export async function addVoiceItems(
           : 1,
     }))
     .filter((i) => i.name !== "");
-  if (items.length === 0) return [];
+  const categories = await prisma.category.findMany({
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
+  if (items.length === 0) return { items: [], categories };
 
-  // Bez wybranej kategorii: weź tę, w której ten produkt był ostatnio.
+  // Bez wybranej kategorii: weź tę, w której ten produkt był ostatnio,
+  // a nowy produkt dopasuj po nazwie.
   const known = new Map<string, number>();
   if (categoryId === undefined) {
     const earlier = await prisma.item.findMany({
@@ -97,22 +103,25 @@ export async function addVoiceItems(
   const created = await prisma.item.createManyAndReturn({
     data: items.map((i) => ({
       ...i,
-      categoryId: categoryId ?? known.get(i.name.toLowerCase()) ?? null,
+      categoryId:
+        categoryId ??
+        known.get(i.name.toLowerCase()) ??
+        guessCategory(i.name, categories),
     })),
     select: {
       id: true,
       name: true,
       quantity: true,
-      category: { select: { name: true } },
+      categoryId: true,
     },
   });
   revalidatePath("/", "layout");
-  return created.map((c) => ({
-    id: c.id,
-    name: c.name,
-    quantity: c.quantity,
-    category: c.category?.name ?? null,
-  }));
+  return { items: created, categories };
+}
+
+export async function setItemCategory(id: number, categoryId: number | null) {
+  await prisma.item.updateMany({ where: { id }, data: { categoryId } });
+  revalidatePath("/", "layout");
 }
 
 export async function deleteItems(ids: number[]) {
