@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { prisma } from "@/lib/prisma";
+import { prisma, withRetry } from "@/lib/prisma";
 
 // Zdjęcie kategorii jako zwykły plik: telefon pobiera je raz i zapamiętuje.
 // Nowe zdjęcie ma inne ?v=, więc od razu się podmienia.
@@ -10,10 +10,12 @@ export async function GET(
   const id = Number((await params).id);
   if (!Number.isInteger(id)) return new Response(null, { status: 404 });
 
-  const category = await prisma.category.findUnique({
-    where: { id },
-    select: { imageData: true },
-  });
+  const category = await withRetry(() =>
+    prisma.category.findUnique({
+      where: { id },
+      select: { imageData: true },
+    }),
+  );
   if (!category?.imageData) return new Response(null, { status: 404 });
 
   const version = createHash("md5").update(category.imageData).digest("hex");
@@ -25,7 +27,8 @@ export async function GET(
       "Content-Type": "image/jpeg",
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": current
-        ? "public, max-age=31536000, immutable"
+        ? // s-maxage: Vercel też zapamięta, więc baza nie jest pytana co raz
+          "public, max-age=31536000, s-maxage=31536000, immutable"
         : "no-store",
     },
   });
