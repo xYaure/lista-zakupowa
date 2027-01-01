@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import ItemRow from "../../components/ItemRow";
 import CategoryImageButton from "../../components/CategoryImageButton";
+import VoiceAdd from "../../components/VoiceAdd";
 import { setCategoryImage } from "../../actions";
 
 async function CategoryItems({ params }: { params: Promise<{ id: string }> }) {
@@ -61,6 +62,8 @@ async function CategoryItems({ params }: { params: Promise<{ id: string }> }) {
           )}
         </div>
       </div>
+
+      <VoiceAdd key={category?.id ?? "brak"} categoryId={category?.id} />
 
       {items.length > 0 && (
         <ul className="space-y-2">

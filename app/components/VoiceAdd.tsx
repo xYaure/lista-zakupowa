@@ -1,0 +1,248 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { addVoiceItems, deleteItems } from "../actions";
+import { parseVoice } from "@/lib/parseVoice";
+
+// Przeglądarkowe rozpoznawanie mowy nie ma jeszcze typów w TypeScripcie.
+type Recognition = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  start(): void;
+  stop(): void;
+  abort(): void;
+  onresult:
+    | ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void)
+    | null;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
+};
+type RecognitionClass = new () => Recognition;
+
+type Added = Awaited<ReturnType<typeof addVoiceItems>>;
+
+const SILENCE_MS = 2500; // tyle ciszy kończy dyktowanie
+const START_MS = 8000; // tyle czekamy na pierwsze słowo
+
+const ERRORS: Record<string, string> = {
+  "not-allowed":
+    "Brak zgody na mikrofon. Włącz go dla tej strony w ustawieniach przeglądarki.",
+  "service-not-allowed":
+    "Rozpoznawanie mowy jest wyłączone. Na iPhonie włącz Dyktowanie w ustawieniach klawiatury.",
+  "audio-capture": "Nie znaleziono mikrofonu.",
+  network: "Rozpoznawanie mowy wymaga internetu. Sprawdź połączenie.",
+  "language-not-supported": "Ta przeglądarka nie rozpoznaje polskiego.",
+};
+
+// Chrome na Androidzie powtarza wcześniejszy tekst w kolejnych wynikach.
+function withoutRepeats(phrases: string[]) {
+  if (!/android/i.test(navigator.userAgent)) return phrases;
+  return phrases.filter(
+    (p, i) =>
+      !phrases[i + 1]?.toLowerCase().startsWith(p.toLowerCase()),
+  );
+}
+
+export default function VoiceAdd({ categoryId }: { categoryId?: number }) {
+  const [status, setStatus] = useState<"idle" | "listening" | "saving">("idle");
+  const [heard, setHeard] = useState("");
+  const [message, setMessage] = useState("");
+  const [added, setAdded] = useState<Added>([]);
+  const recognition = useRef<Recognition | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  // wyjście ze strony wyłącza mikrofon i niczego nie zapisuje
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      const r = recognition.current;
+      if (!r) return;
+      recognition.current = null;
+      r.onresult = r.onerror = r.onend = null;
+      r.abort();
+      setStatus("idle");
+      setHeard("");
+    },
+    [],
+  );
+
+  async function save(phrases: string[]) {
+    const items = parseVoice(phrases);
+    if (items.length === 0) {
+      setMessage("Nic nie usłyszałem. Spróbuj jeszcze raz.");
+      setStatus("idle");
+      return;
+    }
+    setStatus("saving");
+    try {
+      setAdded(await addVoiceItems(items, categoryId));
+    } catch {
+      setMessage(
+        `Nie udało się zapisać: ${items.map((i) => i.name).join(", ")}. Spróbuj jeszcze raz.`,
+      );
+    } finally {
+      setStatus("idle");
+    }
+  }
+
+  function start() {
+    setMessage("");
+    setHeard("");
+    setAdded([]);
+
+    const w = window as unknown as {
+      SpeechRecognition?: RecognitionClass;
+      webkitSpeechRecognition?: RecognitionClass;
+    };
+    const Speech = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!Speech) {
+      setMessage(
+        "Ta przeglądarka nie obsługuje mówienia. Otwórz stronę w Chrome albo Safari.",
+      );
+      return;
+    }
+
+    const r = new Speech();
+    r.lang = "pl-PL";
+    r.continuous = true;
+    r.interimResults = true;
+
+    let phrases: string[] = [];
+    let failed = false;
+    const stopAfter = (ms: number) => {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => r.stop(), ms);
+    };
+
+    r.onresult = (e) => {
+      phrases = withoutRepeats(
+        Array.from(e.results, (result) => result[0].transcript.trim()).filter(
+          Boolean,
+        ),
+      );
+      setHeard(phrases.join(", "));
+      stopAfter(SILENCE_MS);
+    };
+    r.onerror = (e) => {
+      if (e.error === "no-speech" || e.error === "aborted") return;
+      failed = true;
+      setMessage(ERRORS[e.error] ?? "Mikrofon nie zadziałał. Spróbuj jeszcze raz.");
+    };
+    r.onend = () => {
+      clearTimeout(timer.current);
+      recognition.current = null;
+      setHeard("");
+      if (failed && phrases.length === 0) setStatus("idle");
+      else {
+        setMessage("");
+        void save(phrases);
+      }
+    };
+
+    try {
+      r.start();
+    } catch {
+      setMessage("Mikrofon nie zadziałał. Spróbuj jeszcze raz.");
+      return;
+    }
+    recognition.current = r;
+    setStatus("listening");
+    stopAfter(START_MS);
+  }
+
+  async function undo() {
+    const ids = added.map((i) => i.id);
+    setStatus("saving");
+    try {
+      await deleteItems(ids);
+      setAdded([]);
+      setMessage("Cofnięto.");
+    } catch {
+      setMessage("Nie udało się cofnąć. Spróbuj jeszcze raz.");
+    } finally {
+      setStatus("idle");
+    }
+  }
+
+  const listening = status === "listening";
+
+  return (
+    <section
+      aria-label="Dodawanie głosem"
+      className="mb-6 rounded-2xl border border-line bg-white p-3"
+    >
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => (listening ? recognition.current?.stop() : start())}
+          disabled={status === "saving"}
+          aria-label={listening ? "Zakończ i dodaj" : "Dodaj głosem"}
+          className={`grid size-12 shrink-0 place-items-center rounded-full text-white transition active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf disabled:opacity-50 ${
+            listening
+              ? "bg-red-600 motion-safe:animate-pulse"
+              : "bg-leaf hover:bg-leaf-dark"
+          }`}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="size-6"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            {listening ? (
+              <rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" />
+            ) : (
+              <>
+                <rect x="9" y="3" width="6" height="11" rx="3" />
+                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+              </>
+            )}
+          </svg>
+        </button>
+        <div className="min-w-0 flex-1" aria-live="polite">
+          <p className="font-semibold">
+            {listening
+              ? "Słucham…"
+              : status === "saving"
+                ? "Zapisuję…"
+                : "Powiedz, co kupić"}
+          </p>
+          <p className="text-sm text-muted">
+            {listening
+              ? heard || "Mów. Po chwili ciszy dodam produkty sam."
+              : message || "Np. „mleko, dwa chleby i kilogram jabłek”"}
+          </p>
+        </div>
+      </div>
+
+      {added.length > 0 && (
+        <div className="mt-3 flex items-start justify-between gap-3 border-t border-line pt-3">
+          <ul className="min-w-0 space-y-1 text-sm" aria-label="Dodane produkty">
+            {added.map((i) => (
+              <li key={i.id}>
+                <span className="font-medium">{i.name}</span> ×{i.quantity}
+                <span className="text-muted">
+                  {" "}
+                  · {i.category ?? "Bez kategorii"}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            onClick={undo}
+            disabled={status === "saving"}
+            className="btn btn-ghost shrink-0 disabled:opacity-50"
+          >
+            Cofnij
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

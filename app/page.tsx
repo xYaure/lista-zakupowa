@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { prisma } from "@/lib/prisma";
 import CategoryTile from "./components/CategoryTitle";
+import VoiceAdd from "./components/VoiceAdd";
 
 async function Tiles() {
   const [categories, uncategorized] = await Promise.all([
@@ -35,6 +36,7 @@ async function Tiles() {
 export default function Home() {
   return (
     <div>
+      <VoiceAdd />
       <h1 className="mb-5 text-3xl font-bold tracking-tight">Kategorie</h1>
       <Suspense fallback={<p className="text-muted">Ładowanie…</p>}>
         <Tiles />
