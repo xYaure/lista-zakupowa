@@ -25,16 +25,21 @@ const GROUPS: Group[] = [
       tortill drozdzowk paczki$ paczkow$ croissant chalk grahamk precel precl`),
   },
   {
-    categories: list("mies wedlin rzezni"),
+    categories: list("mies rzezni wedlin"),
     products:
-      list(`mies kurcza indyk wolow wieprz kaszank szynk kielbas parowk boczek boczk
-      schab karkow filet piers$ piersi$ udk udziec mielon salami kabanos pasztet
-      wedlin poledwic zeber zeberk kaczk stek$ steki$ stekow$ watrobk skrzydel`),
+      list(`mies kurcza indyk wolow wieprz schab karkow filet piers$ piersi$ udk udziec
+      mielon zeber zeberk kaczk stek$ steki$ stekow$ watrobk skrzydel`),
+  },
+  {
+    categories: list("wedlin mies"),
+    products:
+      list(`wedlin szynk kielbas parowk boczek boczk salami kabanos pasztet poledwic
+      kaszank balero metk mortadel frankfurter salceson`),
   },
   {
     categories: list("ryb mies mrozon"),
     products: list(
-      "ryb losos tunczyk sledz dorsz makrel pstrag krewetk paluszki$ mintaj",
+      "ryb losos tunczyk sledz dorsz makrel pstrag krewetk mintaj",
     ),
   },
   {
@@ -67,10 +72,8 @@ const GROUPS: Group[] = [
       pesto$ maggi$ koncentrat przecier`),
   },
   {
-    categories: list("przetwor konserw puszk sloik slodk"),
-    products: list(
-      "dzem miod$ miodu$ konserw passat nutell powidl oliwki$ kiszon",
-    ),
+    categories: list("przetwor konserw puszk sloik suche dodatk warzyw"),
+    products: list("konserw passat oliwki$ kiszon"),
   },
   {
     categories: list("napoj napoi picie pici woda kaw"),
@@ -89,11 +92,23 @@ const GROUPS: Group[] = [
     categories: list("slodycz slodk przekask snack"),
     products:
       list(`czekolad ciast cukierk cukierek lizak baton wafel wafl herbatnik zelk guma$
-      gumy$ gume$ chips czips paluszk orzech orzesz popcorn krakers chrupk delicj pralin`),
+      gumy$ gume$ delicj pralin dzem miod$ miodu$ nutell powidl`),
+  },
+  {
+    categories: list("przekask snack slodycz slodk"),
+    products:
+      list(`chips czips paluszk orzech orzesz popcorn krakers chrupk nachos
+      pestk migdal pistacj`),
+  },
+  {
+    categories: list("gotow dani garmaz mrozon"),
+    products:
+      list(`salatk pierog golabk bigos zapiekank lazani sushi hummus zup nalesnik
+      krokiet kanapk golabek burger hamburger kotlet krupnik zurek zurk rosol$ rosolu$`),
   },
   {
     categories: list("mrozon zamraz slodycz slodk"),
-    products: list("mrozon pizz frytk pierog pierozk lody$ lodow$ pyzy$ knedl"),
+    products: list("mrozon pizz frytk lody$ lodow$ pyzy$ knedl"),
   },
   {
     notFood: true,
@@ -137,7 +152,10 @@ const PHRASES: [RegExp, string][] = [
   [/platk\w* kosmet/, "wacik"],
   [/papier\w* do pieczeni/, "folia"],
   [/mrozon/, "mrozonka"],
+  [/mas\w* orzechow/, "nutella"],
+  [/(mieso|miesa) mielon/, "mieso"],
   [/rybn/, "ryba"],
+  [/papryk\w* (slodk|ostr|mielon|wedzon)/, "przyprawa"],
 ];
 
 const GENERAL = list("spozyw jedzeni zywnos");
