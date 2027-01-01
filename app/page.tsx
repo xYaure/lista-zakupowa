@@ -1,12 +1,11 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma, withRetry } from "@/lib/prisma";
 import CategoryTile from "./components/CategoryTitle";
 import DeleteAllBought from "./components/DeleteAllBought";
 import VoiceAdd from "./components/VoiceAdd";
 
 async function readTiles() {
-  await connection();
   const readAt = Date.now();
   const [categories, uncategorized, bought, images] = await Promise.all([
     prisma.category.findMany({
@@ -25,8 +24,9 @@ async function readTiles() {
 }
 
 async function Tiles() {
+  await connection();
   const { readAt, categories, uncategorized, bought, versions } =
-    await readTiles();
+    await withRetry(readTiles);
 
   return (
     <>

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { prisma } from "@/lib/prisma";
+import { prisma, withRetry } from "@/lib/prisma";
 import AddItemsForm from "../components/AddItemsForm";
 import AddCategoryForm from "../components/AddCategoryForm";
 
@@ -9,10 +9,12 @@ async function Forms({
   searchParams: Promise<{ kategoria?: string }>;
 }) {
   const { kategoria } = await searchParams;
-  const categories = await prisma.category.findMany({
-    orderBy: { name: "asc" },
-    select: { id: true, name: true }, // bez zdjęć, formularz ich nie używa
-  });
+  const categories = await withRetry(() =>
+    prisma.category.findMany({
+      orderBy: { name: "asc" },
+      select: { id: true, name: true }, // bez zdjęć, formularz ich nie używa
+    }),
+  );
 
   const requested = Number(kategoria);
   const defaultCategoryId = categories.some((c) => c.id === requested)

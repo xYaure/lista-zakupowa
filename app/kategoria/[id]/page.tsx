@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { prisma } from "@/lib/prisma";
+import { prisma, withRetry } from "@/lib/prisma";
 import CategoryView from "../../components/CategoryView";
 import CategoryImageButton from "../../components/CategoryImageButton";
 import { setCategoryImage } from "../../actions";
@@ -34,7 +34,9 @@ async function CategoryItems({ params }: { params: Promise<{ id: string }> }) {
   const categoryId = id === "brak" ? null : Number(id);
   if (categoryId !== null && !Number.isInteger(categoryId)) notFound();
 
-  const { readAt, items, category, hasImage } = await readCategory(categoryId);
+  const { readAt, items, category, hasImage } = await withRetry(() =>
+    readCategory(categoryId),
+  );
   if (categoryId !== null && !category) notFound();
 
   return (
